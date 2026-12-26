@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -204,27 +205,7 @@ func main() {
 					rx, tx, last = x, y, t
 				}
 			}
-			paths, _ := filepath.Glob("/sys/devices/platform/coretemp.*/hwmon/hwmon*/temp1_input")
-			for _, p := range paths {
-				if x := num(read(p)); x > 0 && x < 130000 {
-					m["temp"] = math.Round(x / 1000)
-				}
-			}
-			fanPaths, _ := filepath.Glob("/sys/devices/platform/nct6775.*/hwmon/hwmon*/name")
-			for _, path := range fanPaths {
-				if read(path) != "nct6797" {
-					continue
-				}
-				fans := M{}
-				for _, channel := range []string{"fan2", "fan5"} {
-					rpm := num(read(filepath.Join(filepath.Dir(path), channel+"_input")))
-					if rpm >= 0 && rpm < 50000 {
-						fans[channel] = rpm
-					}
-				}
-				m["fans"] = fans
-				break
-			}
+			sensors("/sys/class/hwmon", m)
 			extra(m, t, i)
 			if data, e := json.Marshal(m); e == nil {
 				buf.Store(data)
@@ -406,4 +387,99 @@ func extra(m M, t float64, i int) {
 		b, _ := json.Marshal(M{"series": series, "lines": lines})
 		daily.Store(b)
 	}
+}
+
+// Discover hwmon channels without invoking sensors, SMART or drive utilities.
+func sensors(root string, m M) {
+	dirs, _ := filepath.Glob(filepath.Join(root, "hwmon*"))
+	list := []M{}
+	legacy := M{}
+	best := 0.
+	source := ""
+	counts := map[string]int{}
+	for _, dir := range dirs {
+		real, e := filepath.EvalSymlinks(dir)
+		if e != nil {
+			continue
+		}
+		blocked := false
+		for _, part := range []string{"/nvme", "/block/", "/ata", "/scsi", "/host", "/target", "/virtio", "/drm/", "/sas_", "/mmc"} {
+			if strings.Contains(real, part) {
+				blocked = true
+			}
+		}
+		if blocked {
+			continue
+		}
+		chip := read(filepath.Join(dir, "name"))
+		if chip == "" || chip == "drivetemp" || chip == "nvme" {
+			continue
+		}
+		if chip == "coretemp" || chip == "k10temp" || chip == "k8temp" || chip == "zenpower" || chip == "cpu_thermal" || chip == "cpu_thermal_zone" || chip == "x86_pkg_temp" {
+			rank := 0
+			v := 0.
+			label := ""
+			inputs, _ := filepath.Glob(filepath.Join(dir, "temp[0-9]*_input"))
+			for _, p := range inputs {
+				l := read(strings.TrimSuffix(p, "_input") + "_label")
+				x := num(read(p))
+				if x <= 0 || x >= 130000 {
+					continue
+				}
+				r := 0
+				switch {
+				case l == "Tdie" || strings.HasPrefix(l, "Package id"):
+					r = 4
+				case l == "Tctl":
+					r = 3
+				case strings.HasPrefix(l, "Core ") || chip == "k8temp":
+					r = 2
+				case filepath.Base(p) == "temp1_input" && l == "":
+					r = 1
+				}
+				if r > 0 && (r > rank || r == rank && x > v) {
+					rank = r
+					v = x
+					label = l
+				}
+			}
+			if v > best {
+				best = v
+				source = strings.TrimSpace(chip + " " + label)
+			}
+			continue
+		}
+		inputs, _ := filepath.Glob(filepath.Join(dir, "fan[0-9]*_input"))
+		if len(inputs) == 0 {
+			continue
+		}
+		counts[chip]++
+		id := chip
+		if counts[chip] > 1 {
+			id += "#" + strconv.Itoa(counts[chip])
+		}
+		sort.Slice(inputs, func(i, j int) bool {
+			return len(inputs[i]) < len(inputs[j]) || len(inputs[i]) == len(inputs[j]) && inputs[i] < inputs[j]
+		})
+		for _, p := range inputs {
+			stem := strings.TrimSuffix(p, "_input")
+			ch := filepath.Base(stem)
+			rpm := num(read(p))
+			if rpm < 0 || rpm > 100000 {
+				continue
+			}
+			label := read(stem + "_label")
+			list = append(list, M{"chip": id, "channel": ch, "label": label, "rpm": rpm})
+			if _, exists := legacy[ch]; !exists || chip == "nct6797" {
+				legacy[ch] = rpm
+			}
+		}
+	}
+	if best > 0 {
+		m["temp"] = math.Round(best / 1000)
+		m["tempSource"] = source
+	}
+	m["fans"] = legacy
+	m["fanChannels"] = list
+	m["collectorVersion"] = "2.4.0"
 }
