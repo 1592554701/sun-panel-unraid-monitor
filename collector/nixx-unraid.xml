@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>nixx-unraid</Name>
+  <Repository>ghcr.io/1592554701/unraid-monitor-pro:latest</Repository>
+  <Registry>https://github.com/users/1592554701/packages/container/package/unraid-monitor-pro</Registry>
+  <Network>host</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/1592554701/sun-panel-unraid-monitor/issues</Support>
+  <Project>https://github.com/1592554701/sun-panel-unraid-monitor</Project>
+  <Overview>Read-only Unraid monitor for Sun-Panel. Uses cached disk state.</Overview>
+  <Icon>https://raw.githubusercontent.com/1592554701/sun-panel-unraid-monitor/main/dist/icon.svg</Icon>
+  <ExtraParams>--restart=unless-stopped --cgroupns=host --user=65534:65534 --read-only --cap-drop=ALL --security-opt=no-new-privileges --log-driver=none --memory=64m --pids-limit 48</ExtraParams>
+  <Config Name="State" Target="/cache" Mode="ro" Type="Path" Required="true">/var/local/emhttp</Config>
+  <Config Name="System version" Target="/version" Mode="ro" Type="Path" Required="true">/etc/unraid-version</Config>
+  <Config Name="Key file" Target="/key" Mode="ro" Type="Path" Required="true">/mnt/cache/appdata/nixx-unraid/key</Config>
+  <Config Name="Interface" Target="IFACE" Type="Variable" Default="br0">br0</Config>
+  <Config Name="Container count" Target="FULL" Type="Variable" Default="0">0</Config>
+  <Config Name="Listen" Target="LISTEN" Type="Variable" Default="172.17.0.1:39176">172.17.0.1:39176</Config>
+</Container>

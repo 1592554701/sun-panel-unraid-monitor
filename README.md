@@ -12,7 +12,30 @@ Sun-Panel 2 免费微应用，搭配同机运行的 Unraid 7 采集器。无内�
 - 确认 Docker 镜像、面板配置和安装目录均在缓存池，appdata 不会被迁移至阵列。运行容器、下载镜像和管理页面本身都可能触发其他 I/O。项目无法约束其他软件的硬盘访问。
 - 需要管理员在 Unraid 终端部署一次采集器。请先检查脚本。只在受信任的本机网桥内使用 HTTP，禁止转发到公网。无需开放主机管理端口，无需提供 root 密码或 OpenAPI 凭据。
 
-## 安装采集器
+## 在线镜像安装（Unraid Docker 页面，amd64）
+
+[GHCR 镜像](https://github.com/users/1592554701/packages/container/package/unraid-monitor-pro) · [Unraid 模板](collector/nixx-unraid.xml)
+
+在线镜像和下方本地编译方式二选一。两者使用相同端口。镜像为 ghcr.io/1592554701/unraid-monitor-pro:latest。仅在 main 上采集器源码或构建流程变更时发布，另保留提交 SHA 标签。Sun-Panel 卡片独立更新。
+
+1. 在缓存池中准备密钥。已安装用户保留原 key。新装可在管理员终端执行以下命令，按实际池名替换 cache。
+
+```bash
+umask 077
+mkdir -p /mnt/cache/appdata/nixx-unraid
+cd /mnt/cache/appdata/nixx-unraid || exit 1
+chmod 700 .
+test -e key || openssl rand -hex 32 > key
+chown root:65534 key
+chmod 440 key
+docker pull ghcr.io/1592554701/unraid-monitor-pro:latest
+```
+
+2. 将模板文件保存为 /boot/config/plugins/dockerMan/templates-user/my-nixx-unraid.xml。若存在同名模板先备份。核对模板的 Key file 指向上一步的绝对文件路径，设置正确的 IFACE。密钥内容留在缓存池，不写入 XML。
+3. 原先用本地镜像的用户先停止并重命名旧容器以便回滚。进入 Docker → 添加容器，选择用户模板 nixx-unraid，应用后检查连接。新容器正常后移除已停用的旧容器，保留密钥。
+4. 后续使用 Docker 页面检查更新并手动应用。更新会重建容器，内存统计清零。需要回退时可将镜像标签换成旧提交的完整 SHA。通过 Docker 页面管理的容器也请在该页面卸载。
+
+## 安装采集器（本地编译）
 
 下载仓库，解压后将 collector 目录内的三个文件复制到专用目录 /mnt/缓存池名/appdata/nixx-unraid/。以下示例的池名是 cache，按实际修改。不要使用 /mnt/user 或阵列盘路径。目录和文件应仅由管理员控制。
 
