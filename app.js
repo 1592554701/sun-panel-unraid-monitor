@@ -62,6 +62,24 @@ const pool=(x)=>{
  const pct=x.total>0&&x.used>=0?Math.round(x.used/x.total*100):null
  return html`<div class="pool"><b>${x.name}</b><div class="track"><div class="bar" style=${'width:'+(pct||0)+'%;background:'+(pct>=90?'#ff6555':'#62d3c4')}></div></div><span>${pct==null?'—':(x.used/1e9).toFixed(1)+' / '+Math.round(x.total/1e9)+' GB'}</span><b class=${pct>=90?'bad':''}>${pct??'—'}%</b><small>${temp(x)}</small></div>`
 }
+const channels=d=>d?.fanChannels??Object.entries(d?.fans||{}).map(([channel,rpm])=>({channel,rpm,chip:'',label:''}))
+const fanID=x=>x.chip+':'+x.channel
+const fanName=x=>[x.chip,x.channel.toUpperCase(),x.label].filter(Boolean).join(' · ')
+const primary=(d,c)=>{
+ const list=channels(d)
+ if(c.fan)return list.find(x=>fanID(x)===c.fan)
+ return list.find(x=>x.rpm>0&&/cpu/i.test(x.label))||list.find(x=>x.rpm>0&&x.channel==='fan2')||list.find(x=>x.rpm>0)||list[0]
+}
+const fanBox=(d,ctx)=>{
+ const list=channels(d),live=list.filter(x=>x.rpm>0),zero=list.length-live.length
+ const shown=ctx.showZero||!live.length?list:live
+ return html`<div class="fanPair">
+ ${shown.map(x=>fanIcon(x.rpm,fanName(x)))}
+ ${!list.length?html`<small>未检测到可读取的风扇转速</small>`:''}
+ ${zero&&live.length?html`<button class="warn" @click=${()=>{ctx.showZero=!ctx.showZero;ctx.requestUpdate()}}>${ctx.showZero?'收起零转速':'另有 '+zero+' 路 0 RPM ›'}</button>`:''}
+ </div>`
+}
+
 const fanCss=css`
 @keyframes fanRotate{to{transform:rotate(360deg)}}
 .fan{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;font-weight:550;line-height:18px}
@@ -73,9 +91,9 @@ const fanCss=css`
 @container(max-width:320px){header .fan{display:none}}
 @container(max-width:363px){header .fan + small{display:none}}
 `
-const fanIcon=(rpm,label='')=>{
+const fanIcon=(rpm,label='',tip='')=>{
  const spin=Number.isFinite(rpm)&&rpm>0
- return html`<span class="fan" title=${(label||'FAN2')+' · '+(rpm==null?'暂无读数':rpm+' RPM')}>
+ return html`<span class="fan" title=${(tip||label||'风扇')+' · '+(rpm==null?'暂无读数':rpm+' RPM')}>
  <svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor" class=${spin?'spinning':'still'} style=${'--period:'+Math.max(.35,Math.min(3,1050/(rpm||1)))+'s'}>
  ${[0,72,144,216,288].map(n=>svg`<path transform=${'rotate('+n+' 16 16)'} d="M14.4 12.7C10 10.4 9.1 4.2 15.4 1.9C18.2.8 22.2 2.8 20 5.7C18.4 7.8 17.7 9.4 17.7 12.5Z"/>`)}
  <circle cx="16" cy="16" r="3.2"/></svg>${label?label+' · ':''}${rpm==null?'—':rpm+' RPM'}</span>`
@@ -160,12 +178,12 @@ class Card extends SunPanelWidgetElement{
  ${d&&!offline?html`<div>CPU <b>${d.cpu??'—'}%</b></div><div>☾ <b>${sleep}</b></div>
  <div class="more">RAM <b>${ram}%</b></div><div class="more">阵列 <b>${pct?.toFixed(0)??'—'}%</b></div><div class="more">${d.temp??'—'}° <b>›</b></div>`:''}</button>
  <button class="strip" @click=${info}><span><b class="warn">${c.label}</b><b class=${offline||alarm?'bad':'good'}>${status}</b></span>
- ${d&&!offline?html`<span>CPU ${d.cpu}%<b>${d.temp}°C</b></span><span>RAM<b>${ram}%</b></span><span>阵列<b>${pct?.toFixed(1)}%</b></span><span>休眠<b>${sleep}</b></span><span class="optional">↓ ${rate(d.down)}<b>↑ ${rate(d.up)}</b></span><span class="optional">${upsText(a.ups)}<b>${time(d.uptime)}</b></span>`:''}</button>`
+ ${d&&!offline?html`<span>CPU ${d.cpu}%<b>${d.temp??'—'}°C</b></span><span>RAM<b>${ram}%</b></span><span>阵列<b>${pct?.toFixed(1)}%</b></span><span>休眠<b>${sleep}</b></span><span class="optional">↓ ${rate(d.down)}<b>↑ ${rate(d.up)}</b></span><span class="optional">${upsText(a.ups)}<b>${time(d.uptime)}</b></span>`:''}</button>`
 
  return html`<main @click=${e=>{if(!e.target.closest("button,a"))detail()}} class=${light?'light':''} style=${'--a:'+c.color+';--o:'+c.opacity/100}>
  ${small}<header><i></i><button @click=${detail} title="打开监控详情"><strong>${c.label}</strong></button>
  <span class=${offline?'bad':'good'}>● ${!c.ready?'待配置':offline?'断连':d?'在线':'连接中'}</span>
- ${alarm&&!offline?html`<b class="bad">${alarm}</b>`:""}${d&&!offline&&!alarm?fanIcon(d.fans?.fan2):""}<small class="end">${d?time(d.uptime):''}</small></header>
+ ${alarm&&!offline?html`<b class="bad">${alarm}</b>`:""}${d&&!offline&&!alarm?fanIcon(primary(d,c)?.rpm,'',primary(d,c)?fanName(primary(d,c)):'风扇'):""}<small class="end">${d?time(d.uptime):''}</small></header>
  ${offline||!d?html`<div>${!c.ready?'请先安装采集器，右键打开小部件配置':offline?'状态已失效 · 请检查小部件配置':'正在读取采集器'}</div>`:html`
  <button title="最近 5 分钟 · 点击查看详情" class="wide trend" @click=${detail}>${chart(d.history?.slice(-60),17)}</button>
  ${line('CPU',d.cpu,d.temp?d.temp+' °C':'—')}
@@ -245,7 +263,7 @@ class Details extends SunPanelPageElement{
  const fmt=n=>!Number.isFinite(n)?'—':(n/1e12).toFixed(1)+' TB'
  return html`<div class="grid">
  <article>
- <div class="row"><h3>处理器</h3><small>${d.mhz?(d.mhz/1000).toFixed(2)+' GHz':'—'} · ${d.temp??'—'} °C</small></div>
+ <div class="row"><h3 title=${d.tempSource||"温度来源未知"}>处理器</h3><small>${d.mhz?(d.mhz/1000).toFixed(2)+' GHz':'—'} · ${d.temp??'—'} °C</small></div>
  <div class="row mt"><strong>${d.cpu??'—'}%</strong><div style="width:70%">${chart(d.history?.slice(-60),35)}</div></div>
  <div class="row mt"><small>1 分钟负载 ${d.load}</small><small>近 5 分钟 · 峰值 ${d.history?.length?Math.max(...d.history.slice(-60))+'%':'—'}</small></div>
  </article>
@@ -266,7 +284,7 @@ class Details extends SunPanelPageElement{
  <article><div class="row"><h3>UPS 电源</h3><span class=${upsAlarm(u)?'bad':'mint'}>${upsAlarm(u)||(u?.STATUS==='ONLINE'?'市电供电':u?.STATUS||'未知')}</span></div>
  <div class="row mt"><strong>${u?.BCHARGE?+u.BCHARGE+'%':'—'}</strong><span>预计续航 ${u?.TIMELEFT?+u.TIMELEFT+' 分钟':'—'}</span></div>
  ${html`<div class="line"><span style=${'background:var(--mint);width:'+(+u?.BCHARGE||0)+'%'}></span></div>`}</article></div>
- <div class="fanPair">${fanIcon(d.fans?.fan2,"FAN2")}${fanIcon(d.fans?.fan5,"FAN5")}</div><div class="row mt"><small>${a.parity?'校验盘 '+a.parity+' 块':'未配置校验盘'} · ${d.full?'活动容器 '+(a.containers??'—'):'休眠保护模式'}</small><small>采集器 ${(d.rss/1024).toFixed(1)} MiB · 已运行 ${elapsed(d.at-d.started)}</small></div>`
+ ${fanBox(d,this)}<div class="row mt"><small>${a.parity?'校验盘 '+a.parity+' 块':'未配置校验盘'} · ${d.full?'活动容器 '+(a.containers??'—'):'休眠保护模式'}</small><small>采集器 ${(d.rss/1024).toFixed(1)} MiB · 已运行 ${elapsed(d.at-d.started)}</small></div>`
  }
  disks(d,a,ds,old){
  const ratios=ds.filter(x=>x.ratio!=null),lines=this.h?.lines||{},since=Math.max(d.started,d.at-86400)
@@ -309,11 +327,11 @@ class Details extends SunPanelPageElement{
 
 class Settings extends SunPanelPageElement{
  static styles=style
- onInitialized({widgetInfo,customParam}){this.w=customParam?.widgetInfo||widgetInfo||this.spCtx.widgetInfo||{};this.c={...defaults,...this.w.config};this.requestUpdate()}
+ onInitialized({widgetInfo,customParam}){this.w=customParam?.widgetInfo||widgetInfo||this.spCtx.widgetInfo||{};this.c={...defaults,...this.w.config};this.requestUpdate();if(this.w.config?.host)query(this.spCtx.api,this.c).then(d=>{this.fans=channels(d);this.requestUpdate()}).catch(()=>{})}
  async go(save){
  const api=this.spCtx.api,form=this.renderRoot.querySelector('form'),c=Object.fromEntries(new FormData(form)),key=c.key.trim();delete c.key;c.host=defaults.host;c.port=defaults.port
  this.msg='连接中…';this.requestUpdate()
- try{valid(c);if(key&&!/^[a-f0-9]{64}$/.test(key))throw Error('请填写采集器生成的 64 位密钥');const d=await query(api,c,key)
+ try{valid(c);if(key&&!/^[a-f0-9]{64}$/.test(key))throw Error('请填写采集器生成的 64 位密钥');const d=await query(api,c,key);this.fans=channels(d)
  if(save){c.ready=true;if(key)await api.dataNode.user.setByKey('tokens',nodeKey(c),key)
  await api.widget.save({...this.w,config:c});this.msg='已保存'}else this.msg='连接成功 · Unraid '+d.version
  }catch(e){this.msg='连接或保存失败 · '+(e?.type||e?.code||e?.message||'请检查地址和密钥').toString().slice(0,55)}
@@ -323,7 +341,12 @@ class Settings extends SunPanelPageElement{
  const field=(n,label,type='text')=>html`<label>${label}<input type=${type} name=${n} .value=${String(c[n]??'')} autocomplete="off" placeholder=${n==='key'?'留空沿用该地址密钥':''} maxlength=${n==='label'?10:150} min="0" max="100"></label>`
  return html`<section><form @submit=${e=>e.preventDefault()}>
   <p>同机网桥 172.17.0.1:39176 · <a href="https://github.com/1592554701/sun-panel-unraid-monitor" target="_blank" rel="noopener noreferrer">采集器安装说明 ↗</a></p>${field('key','只读密钥','password')}${field('admin','管理页选填')}${field('label','显示名称')}
- <label>外观<select name="mode">${['auto','dark','light'].map((n,i)=>html`<option value=${n} ?selected=${n===c.mode}>${['跟随面板','深色','浅色'][i]}</option>`)}</select></label>
+ <label>主卡风扇<select name="fan">
+ <option value="">自动 · 优先 CPU 风扇</option>
+ ${c.fan&&!this.fans?.some(x=>fanID(x)===c.fan)?html`<option selected value=${c.fan}>${c.fan} · 待读取</option>`:''}
+ ${this.fans?.map(x=>html`<option value=${fanID(x)} ?selected=${fanID(x)===c.fan}>${fanName(x)} · ${x.rpm} RPM</option>`)}
+ </select></label>
+<label>外观<select name="mode">${['auto','dark','light'].map((n,i)=>html`<option value=${n} ?selected=${n===c.mode}>${['跟随面板','深色','浅色'][i]}</option>`)}</select></label>
  ${field('color','主题色','color')}${field('opacity','不透明度 %','range')}
  <div class="row"><button type="button" @click=${()=>this.go(false)}>测试连接</button><button type="button" @click=${()=>this.go(true)}>保存</button><small>${this.msg}</small></div></form></section>`
  }}

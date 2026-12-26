@@ -2,7 +2,7 @@
 
 Sun-Panel 2 免费微应用，搭配同机运行的 Unraid 7 采集器。无内购，无遥测。第三方项目，与 Unraid 官方无隶属关系。
 
-[下载微应用 ZIP](https://github.com/1592554701/sun-panel-unraid-monitor/raw/refs/heads/main/nixx-unraid-2.3.0.zip) · [下载含采集器的仓库](https://github.com/1592554701/sun-panel-unraid-monitor/archive/refs/heads/main.zip) · [反馈问题](https://github.com/1592554701/sun-panel-unraid-monitor/issues)
+[下载微应用 ZIP](https://github.com/1592554701/sun-panel-unraid-monitor/raw/refs/heads/main/nixx-unraid-2.4.0.zip) · [下载含采集器的仓库](https://github.com/1592554701/sun-panel-unraid-monitor/archive/refs/heads/main.zip) · [反馈问题](https://github.com/1592554701/sun-panel-unraid-monitor/issues)
 
 ![三种卡片布局，模拟数据](demo0.png)
 
@@ -37,7 +37,7 @@ docker pull ghcr.io/1592554701/unraid-monitor-pro:latest
 
 ## 安装采集器（本地编译）
 
-下载仓库，解压后将 collector 目录内的三个文件复制到专用目录 /mnt/缓存池名/appdata/nixx-unraid/。以下示例的池名是 cache，按实际修改。不要使用 /mnt/user 或阵列盘路径。目录和文件应仅由管理员控制。
+下载仓库，解压后将 collector 目录内的main.go、install.sh、uninstall.sh复制到专用目录 /mnt/缓存池名/appdata/nixx-unraid/。以下示例的池名是 cache，按实际修改。不要使用 /mnt/user 或阵列盘路径。目录和文件应仅由管理员控制。
 
 ```bash
 cd /mnt/cache/appdata/nixx-unraid || exit 1
@@ -58,7 +58,7 @@ cat key
 
 ## 添加微应用
 
-1. 在 Sun-Panel 微应用管理中本地安装 nixx-unraid-2.3.0.zip，仅上传该安装包，不上传仓库压缩包。应用 ID 为 nixx-unraid。
+1. 在 Sun-Panel 微应用管理中本地安装 nixx-unraid-2.4.0.zip，仅上传该安装包，不上传仓库压缩包。应用 ID 为 nixx-unraid。
 2. 在目标分组中添加小部件，右键打开「小部件配置」。填入采集器密钥，管理页网址选填。先测试连接，再保存。密钥存入平台用户私有数据节点，后续通过网络代理模板引用。
 3. 右键「编辑」可选 1×1、1×2、2×1、2×2、2×4、4×4 和单行通栏。点卡片看详情，点盘号展开状态。管理页链接只在填写地址后出现。
 
@@ -68,13 +68,13 @@ cat key
 
 - 采集器以非特权用户运行，使用主机网络、只读根文件系统和只读挂载。读取 /proc 计数器、CPU 传感器、主板转速、Unraid 版本及 /var/local/emhttp 下的 disks.ini、var.ini。不会发出 SMART、盘符探测或阵列文件扫描命令。仅缓存文件的时间戳可用于判断新旧。
 - 每 5 秒更新系统数据，每 30 秒读取阵列缓存及本机 apcupsd（127.0.0.1:3551）。不写入历史文件，容器禁用日志。切换到其他标签页后停止前端轮询。最长 24 小时曲线每分钟取样，硬盘时间轴以半分钟计，短暂状态切换可能漏记。每日流量及唤醒按北京时间统计，重启清零。
-- CPU 温度依赖 coretemp。风扇仅适配 NCT6797 的 FAN2 和 FAN5，接口用途由主板接线决定。零转速可能表示未接入。无传感器时显示横线。UPS、电量及磁盘温度取决于主机已有数据。蓝灯为休眠，绿灯为运行，过期数据应以管理页面为准。
+- 2.4.0 请先更新采集器，再升级卡片。CPU 温度支持 Intel coretemp、AMD k10temp、k8temp、zenpower 等，优先读取封装温度或 Tdie。风扇通过 Linux hwmon 的 fan*_input 自动发现，读取已加载驱动提供的通道和标签。排除常见存储设备路径。主卡默认优先有转速且带 CPU 标签的通道，再选有转速的 FAN2 或其他运行通道。右键小部件配置可指定通道，初次配置可先测试连接再选择。详情可展开零转速通道。兼容性取决于主板驱动和容器可见性，接口用途由主板接线决定。零转速可能表示未接入。无传感器时显示横线。UPS、电量及磁盘温度取决于主机已有数据。蓝灯为休眠，绿灯为运行，过期数据应以管理页面为准。
 - 连接失败时检查容器状态、网桥、密钥和端口。未授权请求返回 404。报错时请只提供脱敏的版本、现象和复现步骤。卸载时在专用目录执行 bash uninstall.sh，另从面板移除微应用。源码和密钥保留在原目录。
 
 ## 构建
 
 使用 Node.js 22 或更高版本。在仓库根目录执行 npm ci 和 npm run build，再将 dist 内的 app.json、main.js、icon.svg 直接压缩为 ZIP，根目录不含 dist 文件夹。构建脚本关闭 SDK 的可选语言文件下载，并检查禁止使用的浏览器接口。依赖许可见 THIRD_PARTY.txt。
 
-已提供的 ZIP 的 SHA-256 为 7f4b5caa7ce39497a6e6c485f704ecec2c5f786aa0e912f5139f0c2a09814e30。
+已提供的 ZIP 的 SHA-256 为 02d9cc7bd57489eaac90c9659a8f588f439b03d540b3694eb15e806c30cd7ce9。
 
 [Sun-Panel 平台 API](https://doc.sun-panel.top/zh_cn/micro_app_dev/api.html) · [打包说明](https://doc.sun-panel.top/zh_cn/micro_app_dev/publish.html)

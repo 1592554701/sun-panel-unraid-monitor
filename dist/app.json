@@ -1,7 +1,7 @@
 {
   "appJsonVersion": "1.1",
   "microAppId": "nixx-unraid",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "apiVersion": "1.0.19",
   "author": "nixx",
   "entry": "main.js",
@@ -49,7 +49,7 @@
         "background": "#161e29",
         "headerTextColor": "#fff",
         "width": 460,
-        "height": 525
+        "height": 560
       },
       "details": {
         "type": "main",
