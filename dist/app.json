@@ -1,0 +1,61 @@
+{
+  "appJsonVersion": "1.1",
+  "microAppId": "nixx-unraid",
+  "version": "2.3.0",
+  "apiVersion": "1.0.19",
+  "author": "nixx",
+  "entry": "main.js",
+  "icon": "icon.svg",
+  "debug": false,
+  "appInfo": {
+    "appName": "Unraid Monitor Pro",
+    "description": "Unraid 7 监控卡片，使用已有硬盘状态缓存。需单独安装同机采集器，详见项目说明。",
+    "networkDescription": "通过 Sun-Panel 网络代理读取同机 Docker 网桥 172.17.0.1:39176 上的只读监控数据。"
+  },
+  "permissions": [
+    "network",
+    "dataNode"
+  ],
+  "networkDomains": [
+    "172.17.0.1:39176"
+  ],
+  "dataNodes": {
+    "tokens": {
+      "scope": "user",
+      "isPublic": false
+    }
+  },
+  "components": {
+    "widgets": {
+      "monitor": {
+        "configComponentName": "settings",
+        "size": [
+          "1x1",
+          "1x2",
+          "2x1",
+          "2x2",
+          "2x4",
+          "4x4",
+          "1xfull"
+        ],
+        "background": "transparent",
+        "isModifyBackground": false,
+        "widgetName": "Unraid Monitor Pro"
+      }
+    },
+    "pages": {
+      "settings": {
+        "type": "config",
+        "background": "#161e29",
+        "headerTextColor": "#fff",
+        "width": 460,
+        "height": 525
+      },
+      "details": {
+        "type": "main",
+        "background": "#161e29",
+        "headerTextColor": "#fff"
+      }
+    }
+  }
+}

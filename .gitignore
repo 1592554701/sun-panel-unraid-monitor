@@ -1,0 +1,6 @@
+node_modules/
+collector/key
+collector/monitor
+collector/build/
+*.log
+.env
