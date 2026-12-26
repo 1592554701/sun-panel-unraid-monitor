@@ -8,7 +8,7 @@
   <Support>https://github.com/1592554701/sun-panel-unraid-monitor/issues</Support>
   <Project>https://github.com/1592554701/sun-panel-unraid-monitor</Project>
   <Overview>Read-only Unraid monitor for Sun-Panel. Uses cached disk state.</Overview>
-  <Icon>https://raw.githubusercontent.com/1592554701/sun-panel-unraid-monitor/main/dist/icon.svg</Icon>
+  <Icon>https://raw.githubusercontent.com/1592554701/sun-panel-unraid-monitor/main/collector/icon.png</Icon>
   <ExtraParams>--restart=unless-stopped --cgroupns=host --user=65534:65534 --read-only --cap-drop=ALL --security-opt=no-new-privileges --log-driver=none --memory=64m --pids-limit 48</ExtraParams>
   <Config Name="State" Target="/cache" Mode="ro" Type="Path" Required="true">/var/local/emhttp</Config>
   <Config Name="System version" Target="/version" Mode="ro" Type="Path" Required="true">/etc/unraid-version</Config>
